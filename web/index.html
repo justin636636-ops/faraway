@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Faraway Solo</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>Faraway Solo</h1>
+          <p id="statusText">选择一张地区牌开始探索。</p>
+        </div>
+        <div class="top-actions">
+          <button id="rulesBtn" class="ghost-btn" type="button">规则</button>
+          <button id="logBtn" class="ghost-btn log-button" type="button">日志 <span id="logCount">0</span></button>
+          <button id="restartBtn" class="primary-btn" type="button">新局</button>
+        </div>
+      </header>
+
+      <section class="score-strip" aria-label="局面摘要">
+        <div>
+          <span class="label">轮次</span>
+          <strong id="roundText">1 / 8</strong>
+        </div>
+        <div>
+          <span class="label">你的临时分</span>
+          <strong id="humanPreview">0</strong>
+        </div>
+        <div>
+          <span class="label">AI 临时分</span>
+          <strong id="aiPreview">0</strong>
+        </div>
+        <div>
+          <span class="label">牌库</span>
+          <strong id="deckText">0</strong>
+        </div>
+      </section>
+
+      <section class="table">
+        <div class="player-zone opponent-zone">
+          <div class="zone-head">
+            <h2>AI 对手</h2>
+            <span id="aiInfo"></span>
+          </div>
+          <div id="aiTableau" class="card-row tableau-row"></div>
+          <section class="sanctuary-section" aria-label="AI 圣域">
+            <div class="sanctuary-head">
+              <h3>圣域</h3>
+              <div id="aiSanctuarySummary" class="sanctuary-summary" aria-label="AI 圣域图标统计"></div>
+            </div>
+            <div id="aiSanctuaries" class="card-row sanctuary-row"></div>
+          </section>
+        </div>
+
+        <div class="center-zone">
+          <div class="zone-head">
+            <h2>可选地区</h2>
+            <span id="marketInfo">出牌小者先选</span>
+          </div>
+          <div id="market" class="card-row market-row"></div>
+          <div id="choicePanel" class="choice-panel hidden">
+            <div>
+              <h3 id="choiceTitle">选择</h3>
+              <p id="choiceHint"></p>
+            </div>
+            <div id="choiceCards" class="card-row"></div>
+          </div>
+        </div>
+
+        <div class="player-zone">
+          <div class="zone-head">
+            <h2>你的探索</h2>
+            <span id="humanInfo"></span>
+          </div>
+          <div id="humanTableau" class="card-row tableau-row"></div>
+          <section class="sanctuary-section" aria-label="你的圣域">
+            <div class="sanctuary-head">
+              <h3>圣域</h3>
+              <div id="humanSanctuarySummary" class="sanctuary-summary" aria-label="你的圣域图标统计"></div>
+            </div>
+            <div id="humanSanctuaries" class="card-row sanctuary-row"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="hand-dock">
+        <div class="zone-head">
+          <h2 id="handTitle">你的手牌</h2>
+          <span id="handHint">点击一张地区牌同时出牌</span>
+        </div>
+        <div id="hand" class="card-row hand-row"></div>
+        <button id="setupConfirmBtn" class="primary-btn wide setup-confirm hidden" type="button">确认保留</button>
+        <button id="aiConfirmBtn" class="primary-btn wide ai-confirm hidden" type="button">确认 AI 行动</button>
+      </section>
+
+      <nav class="mobile-jump-nav" aria-label="竖屏快捷导航">
+        <button type="button" data-jump-target=".center-zone" aria-label="跳到可选地区">市</button>
+        <button type="button" data-jump-target=".opponent-zone" aria-label="跳到 AI 对手">对</button>
+        <button type="button" data-jump-target=".player-zone:not(.opponent-zone)" aria-label="跳到你的探索">己</button>
+        <button type="button" data-jump-target=".hand-dock" aria-label="跳到你的手牌">手</button>
+      </nav>
+    </main>
+
+    <dialog id="rulesDialog">
+      <div class="dialog-head">
+        <h2>规则摘要</h2>
+        <button id="closeRulesBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="rules-tabs" aria-label="规则弹窗视图">
+        <button class="ghost-btn active" type="button" data-rules-view="rules">规则摘要</button>
+        <button class="ghost-btn" type="button" data-rules-view="codex">卡牌图鉴</button>
+      </div>
+      <ol id="rulesSummary">
+        <li>默认使用原版进阶开局：你和 AI 各发 5 张地区牌，各自保留 3 张；弃掉的牌洗回地区牌库后，再翻开中央市场。</li>
+        <li>游戏 8 轮。每轮你和 AI 各从手牌同时打出 1 张地区牌，放在自己探索路线最右侧。</li>
+        <li>若本轮打出的牌号大于自己上一张地区牌，可发现圣域；抽 1 张圣域牌，另加自己场上每个线索图标 1 张，稍后选 1 张留下。</li>
+        <li>回合末按本轮打出牌号从小到大行动，先从中央地区牌中补 1 张回手牌，再选择本轮获得的圣域。</li>
+        <li>第 8 轮不再补地区牌，但仍可选择本轮发现的圣域。</li>
+        <li>终局时先把地区牌都视为背面，再从右到左逐张翻开计分；每张只看当前已翻开的地区牌和所有圣域。最后再计圣域分。</li>
+        <li>People from Below 默认加入牌库，带来灰色秘境地形计分，以及石/兽/花三资源套计分。</li>
+        <li>DLC2 流星地区牌默认加入牌库；同探索时长时流星牌视为更大。终局时流星牌及同个位数地区牌从一开始保持正面。</li>
+        <li>流星牌可能要求 5+ 线索、5+ 夜晚、4+ 指定地形，或摧毁 1/2 张圣域后才可计分。</li>
+      </ol>
+      <div id="cardCodex" class="card-codex hidden"></div>
+    </dialog>
+
+    <dialog id="logDialog">
+      <div class="dialog-head">
+        <h2>游戏日志</h2>
+        <button id="closeLogBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="log-filters" aria-label="日志过滤">
+        <button class="ghost-btn active" type="button" data-log-filter="all">全部</button>
+        <button class="ghost-btn" type="button" data-log-filter="system">系统</button>
+        <button class="ghost-btn" type="button" data-log-filter="ai">AI</button>
+        <button class="ghost-btn" type="button" data-log-filter="human">我方</button>
+        <button class="ghost-btn" type="button" data-log-filter="scoring">结算</button>
+      </div>
+      <div id="logList" class="log-list"></div>
+      <div id="logCardPreview" class="log-card-preview hidden" aria-label="日志牌面预览"></div>
+    </dialog>
+
+    <dialog id="scoreDialog">
+      <div class="dialog-head">
+        <h2 id="scoreTitle">终局计分</h2>
+        <button id="minimizeScoreBtn" class="ghost-btn" type="button">最小化</button>
+      </div>
+      <div id="scoreBody" class="score-body"></div>
+      <div class="score-actions">
+        <button id="scoreNextBtn" class="primary-btn" type="button">下一步结算</button>
+        <button id="scoreRestartBtn" class="ghost-btn" type="button">再来一局</button>
+      </div>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>
