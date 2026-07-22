@@ -52,9 +52,8 @@ body {
   background:
     radial-gradient(circle at 22% 8%, rgba(82, 65, 122, 0.46), transparent 34%),
     radial-gradient(circle at 84% 16%, rgba(37, 95, 86, 0.42), transparent 32%),
-    linear-gradient(135deg, rgba(5, 12, 12, 0.92), rgba(12, 20, 18, 0.88) 42%, rgba(9, 11, 17, 0.94)),
-    url("../pic9182433.webp") center / cover fixed;
-  background-blend-mode: screen, screen, multiply, luminosity;
+    linear-gradient(135deg, rgba(5, 12, 12, 0.92), rgba(12, 20, 18, 0.88) 42%, rgba(9, 11, 17, 0.94));
+  background-blend-mode: screen, screen, multiply;
   background-color: #07100f;
 }
 
@@ -1414,6 +1413,18 @@ dialog ol {
     display: grid;
     gap: 8px;
     pointer-events: none;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .mobile-jump-nav.is-positioned {
+    top: var(--mobile-jump-top);
+    bottom: auto;
+  }
+
+  .mobile-jump-nav.is-dragging {
+    cursor: grabbing;
+    filter: drop-shadow(0 10px 24px rgba(88, 223, 193, 0.24));
   }
 
   .mobile-jump-nav button {
@@ -1434,6 +1445,14 @@ dialog ol {
     font-weight: 950;
     line-height: 1;
     pointer-events: auto;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-jump-nav.is-dragging button {
+    border-color: rgba(165, 234, 215, 0.78);
+    background: rgba(38, 78, 70, 0.72);
+    transform: scale(1.04);
   }
 
   .mobile-jump-nav button:hover,

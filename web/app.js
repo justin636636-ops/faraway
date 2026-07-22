@@ -183,6 +183,7 @@ const RESOURCE_TOKEN_CLASSES = {
 
 const SAVE_KEY = "faraway-solo-save";
 const SAVE_VERSION = 5;
+const MOBILE_JUMP_OFFSET_KEY = "faraway-mobile-jump-offset";
 
 const $ = (id) => document.getElementById(id);
 
@@ -224,6 +225,7 @@ const els = {
   scoreBody: $("scoreBody"),
   scoreNextBtn: $("scoreNextBtn"),
   minimizeScoreBtn: $("minimizeScoreBtn"),
+  mobileJumpNav: document.querySelector(".mobile-jump-nav"),
 };
 
 const state = {
@@ -2364,12 +2366,140 @@ document.querySelectorAll("[data-log-filter]").forEach((button) => {
 });
 
 document.querySelectorAll("[data-jump-target]").forEach((button) => {
-  button.addEventListener("click", () => {
+  button.addEventListener("click", (event) => {
+    if (Date.now() < mobileJumpState.suppressClickUntil) {
+      event.preventDefault();
+      return;
+    }
     const target = document.querySelector(button.dataset.jumpTarget || "");
     if (!target) return;
     target.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 });
+
+const mobileJumpState = {
+  pressTimer: null,
+  pointerId: null,
+  startY: 0,
+  startTop: 0,
+  dragging: false,
+  suppressClickUntil: 0,
+};
+
+function isMobileJumpVisible() {
+  return window.matchMedia("(max-width: 680px)").matches;
+}
+
+function mobileJumpBottomGap() {
+  return 118;
+}
+
+function clampMobileJumpTop(top) {
+  if (!els.mobileJumpNav) return top;
+  const navHeight = els.mobileJumpNav.offsetHeight || 192;
+  const minTop = 14;
+  const maxTop = Math.max(minTop, window.innerHeight - navHeight - mobileJumpBottomGap());
+  return Math.min(Math.max(top, minTop), maxTop);
+}
+
+function setMobileJumpTop(top, persist = false) {
+  if (!els.mobileJumpNav) return;
+  const nextTop = clampMobileJumpTop(top);
+  els.mobileJumpNav.classList.add("is-positioned");
+  els.mobileJumpNav.style.setProperty("--mobile-jump-top", `${Math.round(nextTop)}px`);
+  if (persist) {
+    try {
+      localStorage.setItem(MOBILE_JUMP_OFFSET_KEY, String(Math.round(nextTop)));
+    } catch (error) {
+      // UI preference only; ignore storage failures.
+    }
+  }
+}
+
+function restoreMobileJumpTop() {
+  if (!els.mobileJumpNav || !isMobileJumpVisible()) return;
+  try {
+    const raw = localStorage.getItem(MOBILE_JUMP_OFFSET_KEY);
+    if (raw === null) return;
+    const saved = Number(raw);
+    if (Number.isFinite(saved)) setMobileJumpTop(saved, false);
+  } catch (error) {
+    // UI preference only; ignore storage failures.
+  }
+}
+
+function beginMobileJumpDrag(event) {
+  if (!els.mobileJumpNav || !isMobileJumpVisible()) return;
+  mobileJumpState.dragging = true;
+  mobileJumpState.startTop = els.mobileJumpNav.getBoundingClientRect().top;
+  mobileJumpState.startY = event.clientY;
+  els.mobileJumpNav.classList.add("is-dragging");
+  els.mobileJumpNav.classList.add("is-positioned");
+  try {
+    els.mobileJumpNav.setPointerCapture(event.pointerId);
+  } catch (error) {
+    // Pointer capture is best-effort on older mobile browsers.
+  }
+}
+
+function clearMobileJumpPressTimer() {
+  if (!mobileJumpState.pressTimer) return;
+  clearTimeout(mobileJumpState.pressTimer);
+  mobileJumpState.pressTimer = null;
+}
+
+function endMobileJumpPointer(event) {
+  if (!els.mobileJumpNav) return;
+  clearMobileJumpPressTimer();
+  if (mobileJumpState.dragging) {
+    setMobileJumpTop(els.mobileJumpNav.getBoundingClientRect().top, true);
+    mobileJumpState.suppressClickUntil = Date.now() + 350;
+  }
+  mobileJumpState.dragging = false;
+  mobileJumpState.pointerId = null;
+  els.mobileJumpNav.classList.remove("is-dragging");
+  try {
+    els.mobileJumpNav.releasePointerCapture(event.pointerId);
+  } catch (error) {
+    // Pointer capture is best-effort on older mobile browsers.
+  }
+}
+
+function setupMobileJumpDrag() {
+  if (!els.mobileJumpNav) return;
+  restoreMobileJumpTop();
+  els.mobileJumpNav.addEventListener("pointerdown", (event) => {
+    if (!isMobileJumpVisible()) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    clearMobileJumpPressTimer();
+    mobileJumpState.pointerId = event.pointerId;
+    mobileJumpState.startY = event.clientY;
+    mobileJumpState.startTop = els.mobileJumpNav.getBoundingClientRect().top;
+    mobileJumpState.pressTimer = window.setTimeout(() => beginMobileJumpDrag(event), 350);
+  });
+  els.mobileJumpNav.addEventListener("pointermove", (event) => {
+    if (mobileJumpState.pointerId !== event.pointerId) return;
+    if (!mobileJumpState.dragging) {
+      if (Math.abs(event.clientY - mobileJumpState.startY) > 8) clearMobileJumpPressTimer();
+      return;
+    }
+    event.preventDefault();
+    const deltaY = event.clientY - mobileJumpState.startY;
+    setMobileJumpTop(mobileJumpState.startTop + deltaY, false);
+  });
+  els.mobileJumpNav.addEventListener("pointerup", endMobileJumpPointer);
+  els.mobileJumpNav.addEventListener("pointercancel", endMobileJumpPointer);
+  window.addEventListener("resize", () => {
+    if (!isMobileJumpVisible()) return;
+    if (!els.mobileJumpNav.classList.contains("is-positioned")) {
+      restoreMobileJumpTop();
+      return;
+    }
+    setMobileJumpTop(els.mobileJumpNav.getBoundingClientRect().top, true);
+  });
+}
+
+setupMobileJumpDrag();
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveGame();
